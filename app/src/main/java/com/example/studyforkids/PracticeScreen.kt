@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import android.util.Log
+import androidx.compose.foundation.Image
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.random.Random
@@ -61,6 +64,13 @@ fun PracticeScreen(
     }
     var lastOffset by remember { mutableStateOf<Offset?>(null) }
     var isDragging by remember { mutableStateOf(false) }
+
+    // ごほうび演出用の状態
+    var showRewardImage by remember { mutableStateOf(false) }
+    var showDoneText by remember { mutableStateOf(false) }
+    var currentRewardResId by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val rewardImages = remember { listOf("princess_1", "princess_2", "princess_3", "castle_1", "castle_2") }
 
     // インデックス変更時に状態をクリア
     LaunchedEffect(currentIndex) {
@@ -103,10 +113,25 @@ fun PracticeScreen(
         }
     }
 
-    // 成功時の処理（自動遷移）
+    // 成功時の処理（ごほうび演出 -> 自動遷移）
     LaunchedEffect(isSuccess) {
         if (isSuccess) {
+            // 1. まず画像を即座に表示
+            val randomImageName = rewardImages.random()
+            val resId = context.resources.getIdentifier(randomImageName, "drawable", context.packageName)
+            currentRewardResId = resId
+            showRewardImage = true
+
+            // 2. 0.5秒待機してから「できた！」を表示
+            delay(500.milliseconds)
+            showDoneText = true
+
+            // 3. 2.0秒待機（喜びの時間）
             delay(2000.milliseconds)
+
+            showRewardImage = false
+            showDoneText = false
+            
             if (currentIndex < word.characters.size - 1) {
                 currentIndex++
             } else {
@@ -335,9 +360,45 @@ fun PracticeScreen(
                     }
                 }
 
+                // ごほうび画像オーバーレイ
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showRewardImage,
+                    enter = scaleIn(initialScale = 0.5f) + fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = 0.95f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (currentRewardResId != 0) {
+                            Image(
+                                painter = painterResource(id = currentRewardResId),
+                                contentDescription = "ごほうび",
+                                modifier = Modifier.size(350.dp)
+                            )
+                        } else {
+                            // プレースホルダ（画像がない場合）
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "✨👸✨",
+                                    fontSize = 100.sp
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "プリンセス じゅんびちゅう",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = Color(0xFFFF4081)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 「できた！」オーバーレイ
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = isSuccess,
+                    visible = showDoneText,
                     enter = scaleIn(initialScale = 0.5f) + fadeIn(),
                     exit = fadeOut()
                 ) {
